@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Puzzle Anime</title>
+<style>
+    body {
+        background-color: #111;
+        color: white;
+        font-family: Arial, sans-serif;
+        text-align: center;
+        margin: 0;
+        padding: 0;
+    }
+    h1 {
+        font-size: 2rem;
+        margin-top: 20px;
+    }
+    .personajes {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 20px;
+        margin-top: 20px;
+    }
+    .personaje {
+        cursor: pointer;
+        border-radius: 10px;
+        border: 2px solid transparent;
+        overflow: hidden;
+        width: 120px;
+        text-align: center;
+        position: relative;
+        user-select: none;
+    }
+    .personaje img {
+        width: 100%;
+        height: 120px;
+        object-fit: cover;
+        border-radius: 10px;
+    }
+    .personaje.selected {
+        border: 2px solid #ff00ff;
+    }
+    select, button, input[type="text"] {
+        margin-top: 15px;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 8px;
+        font-size: 16px;
+    }
+    input[type="text"] {
+        width: 200px;
+    }
+    button {
+        background-color: #ff00ff;
+        color: white;
+        font-weight: bold;
+        cursor: pointer;
+        margin: 10px 5px 0 5px;
+        transition: background-color 0.3s ease;
+    }
+    button:hover {
+        background-color: #cc00cc;
+    }
+    #juego-container {
+        margin: 20px auto;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+    }
+    #puzzle {
+        display: grid;
+        gap: 2px;
+        margin-top: 20px;
+        background-color: #333;
+    }
+    .pieza {
+        background-size: cover;
+        cursor: grab;
+    }
+    #piezas-suelta {
+        margin-top: 20px;
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+    #piezas-suelta .pieza.selected {
+        outline: 3px solid #ff00ff;
+        outline-offset: -3px;
+        cursor: grab;
+    }
+    #info {
+        margin-top: 15px;
+    }
+    footer {
+        font-size: 12px;
+        margin-top: 30px;
+        color: #aaa;
+        position: relative;
+        padding-bottom: 30px;
+    }
+    #contador-visitas {
+        position: fixed;
+        bottom: 5px;
+        right: 10px;
+        background: #ff69b4aa;
+        padding: 4px 8px;
+        border-radius: 10px;
+        font-size: 12px;
+        color: white;
+        font-family: "Comic Sans MS", cursive, sans-serif;
+        user-select: none;
+        box-shadow: 0 0 5px #ff69b4;
+        z-index: 9999;
+    }
+    /* Iframes ocultos */
+    .yt-player {
+        display: none;
+    }
+    #botones-abajo {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 10px;
+        flex-wrap: wrap;
+    }
+    #tabla-records {
+        margin-top: 15px;
+        width: 80%;
+        max-width: 600px;
+        border-collapse: collapse;
+        font-family: "Comic Sans MS", cursive, sans-serif;
+        color: #ff69b4;
+        box-shadow: 0 0 10px #ff00ffaa;
+        border-radius: 10px;
+        overflow: hidden;
+        background-color: #222;
+        user-select: none;
+    }
+    #tabla-records th, #tabla-records td {
+        border: 1px solid #ff69b4;
+        padding: 8px 12px;
+    }
+    #tabla-records th {
+        background-color: #ff00ff;
+        color: #fff;
+    }
+    #form-nombre-record {
+        margin-top: 10px;
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    #form-nombre-record input[type="text"] {
+        font-size: 16px;
+        border: 2px solid #ff00ff;
+        background-color: #333;
+        color: white;
+    }
+    #form-nombre-record button {
+        min-width: 100px;
+    }
+</style>
+</head>
+<body>
+
+<h1>Selecciona tu personaje</h1>
+<div class="personajes" id="personajes"></div>
+
+<h2>Selecciona dificultad</h2>
+<select id="dificultad">
+    <option value="3">Fácil (3x3)</option>
+    <option value="4">Medio (4x4)</option>
+    <option value="5">Difícil (5x5)</option>
+    <option value="6">Experto (6x6)</option>
+    <option value="7">Maestro (7x7)</option>
+    <option value="8">Leyenda (8x8)</option>
+</select>
+<br />
+<button id="jugar">Jugar</button>
+
+<div id="juego-container">
+    <div id="info">
+        <p>Tiempo: <span id="tiempo">0</span> segundos | Movimientos: <span id="movimientos">0</span></p>
+        <p>Récord Tiempo: <span id="recordTiempo">-</span> | Récord Movimientos: <span id="recordMov">-</span></p>
+    </div>
+    <div id="puzzle"></div>
+    <div id="piezas-suelta"></div>
+
+    <div id="botones-abajo">
+        <button id="btn-piezas-correctas">Piezas correctas 0/0</button>
+        <button id="btn-reiniciar">Reiniciar</button>
+    </div>
+
+    <!-- Form para agregar nombre cuando se bate récord -->
+    <form id="form-nombre-record" style="display:none;">
+        <input type="text" id="input-nombre" placeholder="Tu nombre kawaii" maxlength="15" required />
+        <button type="submit">Guardar récord</button>
+    </form>
+
+    <!-- Tabla de récords -->
+    <table id="tabla-records" style="display:none;">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Tiempo (s)</th>
+                <th>Movimientos</th>
+            </tr>
+        </thead>
+        <tbody id="tbody-records"></tbody>
+    </table>
+</div>
+
+<footer>Juego diseñado por тaкιѕ™</footer>
+
+<div id="contador-visitas">👾 Visitas: <span id="num-visitas">0</span></div>
+
+<!-- Audios para éxito y error -->
+<audio id="audio-success" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg" preload="auto"></audio>
+<audio id="audio-error" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flick.ogg" preload="auto"></audio>
+
+<!-- Audio para sonido de felicitaciones -->
+<audio id="audio-felicidades" src="https://freesound.org/data/previews/270/270404_5121236-lq.mp3" preload="auto"></audio>
+
+<!-- Iframes ocultos de YouTube para cada personaje -->
+<div id="youtube-players" style="display:none;">
+    <iframe id="yt-Mitsuri" class="yt-player" src="https://www.youtube.com/embed/JA1sHzlkcbk?enablejsapi=1&loop=1&playlist=JA1sHzlkcbk&autoplay=0" allow="autoplay"></iframe>
+    <iframe id="yt-Momo" class="yt-player" src="https://www.youtube.com/embed/qPdPjWkJZF8?enablejsapi=1&loop=1&playlist=qPdPjWkJZF8&autoplay=0" allow="autoplay"></iframe>
+    <iframe id="yt-Nezuko" class="yt-player" src="https://www.youtube.com/embed/GT4WNcEbHGk?enablejsapi=1&loop=1&playlist=GT4WNcEbHGk&autoplay=0" allow="autoplay"></iframe>
+    <iframe id="yt-Kakashi" class="yt-player" src="https://www.youtube.com/embed/qbEeWIRCL6o?enablejsapi=1&loop=1&playlist=qbEeWIRCL6o&autoplay=0" allow="autoplay"></iframe>
+    <iframe id="yt-Obanai" class="yt-player" src="https://www.youtube.com/embed/g3K6zdx3kjM?enablejsapi=1&loop=1&playlist=g3K6zdx3kjM&autoplay=0" allow="autoplay"></iframe>
+    <iframe id="yt-Satoru" class="yt-player" src="https://www.youtube.com/embed/GwaRztMaoY0?enablejsapi=1&loop=1&playlist=GwaRztMaoY0&autoplay=0" allow="autoplay"></iframe>
+</div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+let players = {};
+let currentPlayer = null;
+
+function onYouTubeIframeAPIReady() {
+    players["Mitsuri"] = new YT.Player("yt-Mitsuri", { events: { 'onStateChange': onPlayerStateChange }});
+    players["Momo"] = new YT.Player("yt-Momo", { events: { 'onStateChange': onPlayerStateChange }});
+    players["Nezuko"] = new YT.Player("yt-Nezuko", { events: { 'onStateChange': onPlayerStateChange }});
+    players["Kakashi"] = new YT.Player("yt-Kakashi", { events: { 'onStateChange': onPlayerStateChange }});
+    players["Obanai"] = new YT.Player("yt-Obanai", { events: { 'onStateChange': onPlayerStateChange }});
+    players["Satoru"] = new YT.Player("yt-Satoru", { events: { 'onStateChange': onPlayerStateChange }});
+}
+
+function onPlayerStateChange(event) {
+    // Puedes agregar lógica si quieres cuando termina la canción
+}
+
+const personajesData = [
+    { nombre: "Mitsuri", imagen: "https://xatimg.com/image/BjFxhV5ENFkH.jpg", key:"Mitsuri" },
+    { nombre: "Momo", imagen: "https://xatimg.com/image/dSsz7VY5n0Bp.jpg", key:"Momo" },
+    { nombre: "Nezuko", imagen: "https://xatimg.com/image/CwcbT7MgkZ4M.jpg", key:"Nezuko" },
+    { nombre: "Kakashi", imagen: "https://xatimg.com/image/ULLyAwVAEOTx.jpg", key:"Kakashi" },
+    { nombre: "Obanai", imagen: "https://xatimg.com/image/KuQMRAIakIMr.jpg", key:"Obanai" },
+    { nombre: "Satoru", imagen: "https://xatimg.com/image/HE10Z9YQP0H4.jpg", key:"Satoru" }
+];
+
+const personajesDiv = document.getElementById("personajes");
+let personajeSeleccionado = null;
+let tamaño = 3;
+let movimientos = 0;
+let tiempo = 0;
+let timer;
+let piezas = [];
+let piezaSeleccionada = null;
+
+const audioSuccess = document.getElementById("audio-success");
+const audioError = document.getElementById("audio-error");
+const audioFelicidades = document.getElementById("audio-felicidades");
+
+// Contador visitas simulado con localStorage
+function contadorVisitas() {
+    let visitas = localStorage.getItem("contadorVisitas");
+    visitas = visitas ? parseInt(visitas) + 1 : 1;
+    localStorage.setItem("contadorVisitas", visitas);
+    document.getElementById("num-visitas").textContent = visitas;
+}
+
+contadorVisitas();
+
+// Controlador para detener todos los audios YT
+function detenerTodos() {
+    for (const key in players) {
+        if (players[key] && players[key].pauseVideo) {
+            players[key].pauseVideo();
+        }
+    }
+    currentPlayer = null;
+}
+
+// Crear personajes y eventos
+personajesData.forEach(p => {
+    const div = document.createElement("div");
+    div.classList.add("personaje");
+    div.innerHTML = `<img src="${p.imagen}" alt="${p.nombre}"><p>${p.nombre}</p>`;
+
+    let clickTimeout = null;
+
+    div.addEventListener("click", () => {
+        if(clickTimeout === null) {
+            clickTimeout = setTimeout(() => {
+                if (currentPlayer === p.key) {
+                    // Ya está sonando
+                } else {
+                    detenerTodos();
+                    players[p.key].playVideo();
+                    currentPlayer = p.key;
+                }
+                clickTimeout = null;
+            }, 250);
+        }
+    });
+
+    div.addEventListener("dblclick", () => {
+        if(clickTimeout !== null) {
+            clearTimeout(clickTimeout);
+            clickTimeout = null;
+        }
+        if (currentPlayer === p.key) {
+            players[p.key].pauseVideo();
+            currentPlayer = null;
+        }
+    });
+
+    div.addEventListener("mousedown", () => {
+        document.querySelectorAll(".personaje").forEach(el => el.classList.remove("selected"));
+        div.classList.add("selected");
+        personajeSeleccionado = p.imagen;
+    });
+
+    personajesDiv.appendChild(div);
+});
+
+document.getElementById("jugar").addEventListener("click", () => {
+    if (!personajeSeleccionado) {
+        alert("Selecciona un personaje primero");
+        return;
+    }
+    tamaño = parseInt(document.getElementById("dificultad").value);
+    iniciarJuego();
+});
+
+document.getElementById("btn-reiniciar").addEventListener("click", () => {
+    iniciarJuego();
+});
+
+let estadoTablero = [];
+let records = [];
+
+function iniciarJuego() {
+    document.getElementById("juego-container").style.display = "flex";
+    movimientos = 0;
+    tiempo = 0;
+    piezaSeleccionada = null;
+    estadoTablero = new Array(tamaño * tamaño).fill(null).map(() => ({piezaId: null, correcta: false, piezaDiv: null, timeoutId: null}));
+    document.getElementById("movimientos").textContent = movimientos;
+    document.getElementById("tiempo").textContent = tiempo;
+    actualizarBotonCorrectas();
+    clearInterval(timer);
+    timer = setInterval(() => {
+        tiempo++;
+        document.getElementById("tiempo").textContent = tiempo;
+    }, 1000);
+    generarPiezas();
+    generarTableroVacio();
+    ocultarFormularioYTabla();
+    cargarRecords();
+}
+
+// Función para hacer shuffle
+function shuffleArray(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+}
+
+function generarPiezas() {
+    const piezasDiv = document.getElementById("piezas-suelta");
+    piezasDiv.innerHTML = "";
+    piezas = [];
+
+    // Generamos arreglo de piezas sin agregarlas
+    let piezasArray = [];
+    for (let y = 0; y < tamaño; y++) {
+        for (let x = 0; x < tamaño; x++) {
+            piezasArray.push({x, y, id:`${x},${y}`});
+        }
+    }
+    // Mezclar piezas para orden aleatorio
+    shuffleArray(piezasArray);
+
+    piezasArray.forEach(piezaData => {
+        const pieza = document.createElement("div");
+        pieza.classList.add("pieza");
+        pieza.style.width = `${300 / tamaño}px`;
+        pieza.style.height = `${300 / tamaño}px`;
+        pieza.style.backgroundImage = `url('${personajeSeleccionado}')`;
+        pieza.style.backgroundSize = `300px 300px`;
+        pieza.style.backgroundPosition = `-${(300 / tamaño) * piezaData.x}px -${(300 / tamaño) * piezaData.y}px`;
+        pieza.dataset.id = piezaData.id;
+        pieza.draggable = true;
+
+        pieza.addEventListener("dragstart", e => {
+            e.dataTransfer.setData("pieza-id", pieza.dataset.id);
+            e.dataTransfer.setDragImage(pieza, 30, 30);
+        });
+
+        pieza.addEventListener("click", () => {
+            document.querySelectorAll("#piezas-suelta .pieza").forEach(p => p.classList.remove("selected"));
+            pieza.classList.add("selected");
+            piezaSeleccionada = pieza;
+        });
+
+        piezasDiv.appendChild(pieza);
+        piezas.push(pieza);
+    });
+}
+
+function generarTableroVacio() {
+    const puzzleDiv = document.getElementById("puzzle");
+    puzzleDiv.innerHTML = "";
+    puzzleDiv.style.gridTemplateColumns = `repeat(${tamaño}, ${300 / tamaño}px)`;
+    puzzleDiv.style.gridTemplateRows = `repeat(${tamaño}, ${300 / tamaño}px)`;
+
+    for (let i = 0; i < tamaño * tamaño; i++) {
+        const celda = document.createElement("div");
+        celda.style.width = `${300 / tamaño}px`;
+        celda.style.height = `${300 / tamaño}px`;
+        celda.style.border = "1px dashed #555";
+        celda.style.cursor = "pointer";
+        celda.addEventListener("dragover", e => e.preventDefault());
+        celda.addEventListener("drop", colocarPieza);
+        celda.addEventListener("click", () => {
+            if (piezaSeleccionada) {
+                colocarPiezaClick(celda, piezaSeleccionada);
+            }
+        });
+        puzzleDiv.appendChild(celda);
+        estadoTablero[i].piezaDiv = celda;
+    }
+}
+
+function colocarPieza(e) {
+    e.preventDefault();
+    const data = e.dataTransfer.getData("pieza-id");
+    if (!data) return;
+
+    colocarPiezaClick(this, document.querySelector(`#piezas-suelta .pieza[data-id='${data}']`));
+}
+
+function colocarPiezaClick(celda, pieza) {
+    if (!pieza || !celda) return;
+
+    const piezaId = pieza.dataset.id;
+    const indexCelda = Array.from(celda.parentElement.children).indexOf(celda);
+
+    if (estadoTablero[indexCelda].correcta) return;
+
+    if (estadoTablero[indexCelda].piezaId && !estadoTablero[indexCelda].correcta) {
+        devolverPiezaASeleccion(estadoTablero[indexCelda].piezaId);
+    }
+
+    document.querySelectorAll("#piezas-suelta .pieza").forEach(p => p.classList.remove("selected"));
+    piezaSeleccionada = null;
+
+    celda.style.backgroundImage = pieza.style.backgroundImage;
+    celda.style.backgroundSize = pieza.style.backgroundSize;
+    celda.style.backgroundPosition = pieza.style.backgroundPosition;
+    celda.style.border = "2px solid #ff00ff";
+    celda.style.cursor = "default";
+
+    estadoTablero[indexCelda].piezaId = piezaId;
+
+    const correctX = parseInt(piezaId.split(",")[0]);
+    const correctY = parseInt(piezaId.split(",")[1]);
+    const cellX = indexCelda % tamaño;
+    const cellY = Math.floor(indexCelda / tamaño);
+
+    const correcta = (correctX === cellX && correctY === cellY);
+    estadoTablero[indexCelda].correcta = correcta;
+
+    if(correcta){
+        audioSuccess.play();
+        if(estadoTablero[indexCelda].timeoutId){
+            clearTimeout(estadoTablero[indexCelda].timeoutId);
+            estadoTablero[indexCelda].timeoutId = null;
+        }
+    } else {
+        audioError.play();
+
+        if(estadoTablero[indexCelda].timeoutId){
+            clearTimeout(estadoTablero[indexCelda].timeoutId);
+        }
+        estadoTablero[indexCelda].timeoutId = setTimeout(() => {
+            devolverPiezaASeleccion(piezaId);
+            celda.style.backgroundImage = "";
+            celda.style.border = "1px dashed #555";
+            celda.style.cursor = "pointer";
+            estadoTablero[indexCelda].piezaId = null;
+            estadoTablero[indexCelda].correcta = false;
+            estadoTablero[indexCelda].timeoutId = null;
+            actualizarBotonCorrectas();
+        }, 1000);
+    }
+
+    const piezaSeleccionDiv = document.querySelector(`#piezas-suelta .pieza[data-id='${piezaId}']`);
+    if (piezaSeleccionDiv) {
+        piezaSeleccionDiv.remove();
+    }
+
+    movimientos++;
+    document.getElementById("movimientos").textContent = movimientos;
+
+    actualizarBotonCorrectas();
+    verificarVictoria();
+}
+
+function devolverPiezaASeleccion(piezaId) {
+    const piezasDiv = document.getElementById("piezas-suelta");
+    if (piezasDiv.querySelector(`.pieza[data-id='${piezaId}']`)) return;
+
+    const [x, y] = piezaId.split(",").map(Number);
+    const pieza = document.createElement("div");
+    pieza.classList.add("pieza");
+    pieza.style.width = `${300 / tamaño}px`;
+    pieza.style.height = `${300 / tamaño}px`;
+    pieza.style.backgroundImage = `url('${personajeSeleccionado}')`;
+    pieza.style.backgroundSize = `300px 300px`;
+    pieza.style.backgroundPosition = `-${(300 / tamaño) * x}px -${(300 / tamaño) * y}px`;
+    pieza.dataset.id = piezaId;
+    pieza.draggable = true;
+
+    pieza.addEventListener("dragstart", e => {
+        e.dataTransfer.setData("pieza-id", pieza.dataset.id);
+        e.dataTransfer.setDragImage(pieza, 30, 30);
+    });
+
+    pieza.addEventListener("click", () => {
+        document.querySelectorAll("#piezas-suelta .pieza").forEach(p => p.classList.remove("selected"));
+        pieza.classList.add("selected");
+        piezaSeleccionada = pieza;
+    });
+
+    piezasDiv.appendChild(pieza);
+
+    estadoTablero.forEach(pos => {
+        if (pos.piezaId === piezaId) {
+            pos.piezaId = null;
+            pos.correcta = false;
+            if (pos.piezaDiv) {
+                pos.piezaDiv.style.backgroundImage = "";
+                pos.piezaDiv.style.border = "1px dashed #555";
+                pos.piezaDiv.style.cursor = "pointer";
+            }
+            if(pos.timeoutId){
+                clearTimeout(pos.timeoutId);
+                pos.timeoutId = null;
+            }
+        }
+    });
+}
+
+function actualizarBotonCorrectas() {
+    const total = tamaño * tamaño;
+    const correctas = estadoTablero.filter(pos => pos.correcta).length;
+    const boton = document.getElementById("btn-piezas-correctas");
+    boton.textContent = `Piezas correctas ${correctas}/${total}`;
+}
+
+function verificarVictoria() {
+    if (estadoTablero.every(pos => pos.correcta)) {
+        clearInterval(timer);
+        audioFelicidades.play();
+        mostrarFormularioNombre();
+    }
+}
+
+function mostrarFormularioNombre() {
+    const form = document.getElementById("form-nombre-record");
+    form.style.display = "flex";
+}
+
+function ocultarFormularioYTabla() {
+    document.getElementById("form-nombre-record").style.display = "none";
+    document.getElementById("tabla-records").style.display = "none";
+}
+
+document.getElementById("form-nombre-record").addEventListener("submit", e => {
+    e.preventDefault();
+    guardarRecordNombre();
+});
+
+function guardarRecordNombre() {
+    const nombreInput = document.getElementById("input-nombre");
+    const nombre = nombreInput.value.trim() || "Anónimo";
+
+    const tiempoActual = tiempo;
+    const movimientosActual = movimientos;
+
+    records.push({ nombre, tiempo: tiempoActual, movimientos: movimientosActual });
+    records.sort((a, b) => {
+        if (a.tiempo !== b.tiempo) return a.tiempo - b.tiempo;
+        return a.movimientos - b.movimientos;
+    });
+    if(records.length > 10) records = records.slice(0,10);
+
+    localStorage.setItem("recordsPuzzle", JSON.stringify(records));
+
+    mostrarRecords();
+    ocultarFormularioYTabla();
+}
+
+function cargarRecords() {
+    const guardados = localStorage.getItem("recordsPuzzle");
+    records = guardados ? JSON.parse(guardados) : [];
+    mostrarRecords();
+}
+
+function mostrarRecords() {
+    const tbody = document.getElementById("tbody-records");
+    tbody.innerHTML = "";
+
+    if(records.length === 0){
+        document.getElementById("tabla-records").style.display = "none";
+        return;
+    }
+
+    document.getElementById("tabla-records").style.display = "table";
+
+    records.forEach(rec => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td>${rec.nombre}</td><td>${rec.tiempo}</td><td>${rec.movimientos}</td>`;
+        tbody.appendChild(tr);
+    });
+}
+
+// Iniciar con datos cargados
+cargarRecords();
+</script>
+
+</body>
+</html>
